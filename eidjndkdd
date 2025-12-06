@@ -1,0 +1,769 @@
+-- ====================================
+-- FLICK CHEAT - Ultimate FPS Cheat
+-- Developer: Tg - @huko0
+-- ====================================
+
+print("[FLICK] Loading cheat...")
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Settings
+local ESP_ON = false
+local AIM_ON = false
+local ESP_COLOR = "Green"
+local ESP_INFO = {"HP", "Distance", "Weapon"}
+local AIM_COLOR = "White"
+local AIM_SIZE = 130
+local Ghosts = {}
+
+-- Storage
+local espObjects = {}
+local aimCircle = nil
+local aimConn = nil
+local espConn = nil
+
+-- ====================================
+-- CREATE INTERFACE
+-- ====================================
+
+-- Main GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FlickCheatUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = game:GetService("CoreGui")
+
+-- Main button (стильная кнопка справа)
+local MainBtn = Instance.new("TextButton")
+MainBtn.Name = "FlickBtn"
+MainBtn.Text = "Flick cheat"
+MainBtn.Size = UDim2.new(0, 100, 0, 40)
+MainBtn.Position = UDim2.new(1, -110, 0.5, -20)
+MainBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+MainBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+MainBtn.Font = Enum.Font.GothamBold
+MainBtn.TextSize = 14
+MainBtn.BorderSizePixel = 0
+MainBtn.ZIndex = 100
+
+-- Стилизация кнопки
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainBtn
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(80, 80, 100)
+UIStroke.Thickness = 2
+UIStroke.Parent = MainBtn
+
+MainBtn.Parent = ScreenGui
+
+-- Main menu (можно двигать)
+local MainMenu = Instance.new("Frame")
+MainMenu.Name = "MainMenu"
+MainMenu.Size = UDim2.new(0, 300, 0, 400)
+MainMenu.Position = UDim2.new(0.5, -150, 0.5, -200)
+MainMenu.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+MainMenu.BorderSizePixel = 0
+MainMenu.Visible = false
+MainMenu.ZIndex = 99
+MainMenu.Active = true
+MainMenu.Draggable = true
+
+local MenuCorner = Instance.new("UICorner")
+MenuCorner.CornerRadius = UDim.new(0, 10)
+MenuCorner.Parent = MainMenu
+
+local MenuStroke = Instance.new("UIStroke")
+MenuStroke.Color = Color3.fromRGB(60, 60, 80)
+MenuStroke.Thickness = 2
+MenuStroke.Parent = MainMenu
+
+-- Заголовок меню
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Text = "Flick Cheat\nTg - @huko0"
+Title.Size = UDim2.new(1, 0, 0, 50)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+Title.TextColor3 = Color3.fromRGB(220, 220, 220)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextYAlignment = Enum.TextYAlignment.Center
+Title.BorderSizePixel = 0
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = Title
+
+Title.Parent = MainMenu
+
+-- Scrollable content
+local ScrollFrame = Instance.new("ScrollingFrame")
+ScrollFrame.Name = "ScrollFrame"
+ScrollFrame.Size = UDim2.new(1, -20, 1, -70)
+ScrollFrame.Position = UDim2.new(0, 10, 0, 60)
+ScrollFrame.BackgroundTransparency = 1
+ScrollFrame.BorderSizePixel = 0
+ScrollFrame.ScrollBarThickness = 5
+ScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 100)
+ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 600)
+
+ScrollFrame.Parent = MainMenu
+MainMenu.Parent = ScreenGui
+
+-- ====================================
+-- ESP SYSTEM
+-- ====================================
+
+local function CreateESP(player, character)
+    if espObjects[player] then
+        for _, obj in pairs(espObjects[player]) do
+            obj:Destroy()
+        end
+    end
+    
+    espObjects[player] = {}
+    
+    -- Highlight
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ESP_" .. player.Name
+    highlight.Adornee = character
+    
+    -- Цвета ESP
+    local colors = {
+        Green = Color3.fromRGB(0, 255, 0),
+        Red = Color3.fromRGB(255, 50, 50),
+        Orange = Color3.fromRGB(255, 150, 0),
+        White = Color3.fromRGB(255, 255, 255)
+    }
+    
+    highlight.FillColor = colors[ESP_COLOR]
+    highlight.FillTransparency = 0.7
+    highlight.OutlineColor = colors[ESP_COLOR]
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = character
+    
+    table.insert(espObjects[player], highlight)
+    
+    -- Информация над головой
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP_Info_" .. player.Name
+    billboard.Size = UDim2.new(0, 200, 0, 80)
+    billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.MaxDistance = 1000
+    billboard.Adornee = character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+    
+    local infoFrame = Instance.new("Frame")
+    infoFrame.Size = UDim2.new(1, 0, 1, 0)
+    infoFrame.BackgroundTransparency = 1
+    
+    local infoText = Instance.new("TextLabel")
+    infoText.Name = "InfoText"
+    infoText.Size = UDim2.new(1, 0, 1, 0)
+    infoText.BackgroundTransparency = 1
+    infoText.TextColor3 = colors[ESP_COLOR]
+    infoText.Font = Enum.Font.GothamBold
+    infoText.TextSize = 12
+    infoText.TextStrokeTransparency = 0.5
+    
+    infoText.Parent = infoFrame
+    infoFrame.Parent = billboard
+    billboard.Parent = character
+    
+    table.insert(espObjects[player], billboard)
+    
+    -- Обновление информации
+    local function UpdateInfo()
+        if not ESP_ON or not character or not character:FindFirstChild("Humanoid") then return end
+        
+        local info = ""
+        local humanoid = character:FindFirstChild("Humanoid")
+        
+        -- HP
+        if table.find(ESP_INFO, "HP") and humanoid then
+            info = info .. "HP: " .. math.floor(humanoid.Health) .. "/" .. math.floor(humanoid.MaxHealth) .. "\n"
+        end
+        
+        -- Distance
+        if table.find(ESP_INFO, "Distance") and LocalPlayer.Character then
+            local root = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local targetRoot = character:FindFirstChild("HumanoidRootPart")
+            if root and targetRoot then
+                local distance = math.floor((root.Position - targetRoot.Position).Magnitude)
+                info = info .. "Dist: " .. distance .. "m\n"
+            end
+        end
+        
+        -- Weapon (базовый детект)
+        if table.find(ESP_INFO, "Weapon") then
+            local hasTool = false
+            for _, child in pairs(character:GetChildren()) do
+                if child:IsA("Tool") then
+                    hasTool = true
+                    break
+                end
+            end
+            info = info .. "Weapon: " .. (hasTool and "✔" or "✘") .. "\n"
+        end
+        
+        infoText.Text = info
+    end
+    
+    -- Обработка смерти
+    local humanoid = character:FindFirstChild("Humanoid")
+    if humanoid then
+        humanoid.Died:Connect(function()
+            if highlight then
+                highlight.FillTransparency = 0.9
+                highlight.OutlineTransparency = 0.9
+                if infoText then
+                    infoText.Text = "DEAD"
+                end
+            end
+        end)
+        
+        -- Респавн
+        character.ChildAdded:Connect(function(child)
+            if child:IsA("Humanoid") then
+                wait(1)
+                if highlight then
+                    highlight.FillTransparency = 0.7
+                    highlight.OutlineTransparency = 0
+                end
+            end
+        end)
+    end
+    
+    -- Постоянное обновление
+    coroutine.wrap(function()
+        while ESP_ON and character and character.Parent do
+            UpdateInfo()
+            wait(0.1)
+        end
+    end)()
+end
+
+-- ====================================
+-- AIMBOT SYSTEM
+-- ====================================
+
+local function CreateAimCircle()
+    if aimCircle then
+        aimCircle:Destroy()
+    end
+    
+    local AimGUI = Instance.new("ScreenGui")
+    AimGUI.Name = "AimGUI"
+    AimGUI.ResetOnSpawn = false
+    AimGUI.Parent = ScreenGui
+    
+    aimCircle = Instance.new("Frame")
+    aimCircle.Name = "AimCircle"
+    aimCircle.Size = UDim2.new(0, AIM_SIZE, 0, AIM_SIZE)
+    aimCircle.Position = UDim2.new(0.5, -AIM_SIZE/2, 0.5, -AIM_SIZE/2)
+    aimCircle.BackgroundTransparency = 1
+    aimCircle.ZIndex = 98
+    
+    -- Цвета круга
+    local colors = {
+        White = Color3.fromRGB(255, 255, 255),
+        Orange = Color3.fromRGB(255, 150, 0),
+        Red = Color3.fromRGB(255, 50, 50),
+        Green = Color3.fromRGB(0, 255, 0)
+    }
+    
+    local CircleStroke = Instance.new("UIStroke")
+    CircleStroke.Color = colors[AIM_COLOR]
+    CircleStroke.Thickness = 2
+    CircleStroke.Transparency = 0.3
+    CircleStroke.Parent = aimCircle
+    
+    aimCircle.Parent = AimGUI
+end
+
+local function IsInAimCircle(position)
+    if not aimCircle then return false end
+    
+    local screenPoint, onScreen = Camera:WorldToScreenPoint(position)
+    if not onScreen then return false end
+    
+    local centerX = Camera.ViewportSize.X / 2
+    local centerY = Camera.ViewportSize.Y / 2
+    local radius = AIM_SIZE / 2
+    
+    local distance = math.sqrt((screenPoint.X - centerX)^2 + (screenPoint.Y - centerY)^2)
+    return distance <= radius
+end
+
+-- ====================================
+-- UI CREATION FUNCTIONS
+-- ====================================
+
+local function CreateSection(title, yOffset)
+    local section = Instance.new("Frame")
+    section.Name = title .. "Section"
+    section.Size = UDim2.new(1, 0, 0, 40)
+    section.Position = UDim2.new(0, 0, 0, yOffset)
+    section.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    section.BorderSizePixel = 0
+    
+    local sectionCorner = Instance.new("UICorner")
+    sectionCorner.CornerRadius = UDim.new(0, 6)
+    sectionCorner.Parent = section
+    
+    local sectionTitle = Instance.new("TextLabel")
+    sectionTitle.Text = title
+    sectionTitle.Size = UDim2.new(1, -20, 1, 0)
+    sectionTitle.Position = UDim2.new(0, 10, 0, 0)
+    sectionTitle.BackgroundTransparency = 1
+    sectionTitle.TextColor3 = Color3.fromRGB(200, 200, 220)
+    sectionTitle.Font = Enum.Font.GothamBold
+    sectionTitle.TextSize = 14
+    sectionTitle.TextXAlignment = Enum.TextXAlignment.Left
+    sectionTitle.Parent = section
+    
+    return section
+end
+
+local function CreateToggleButton(text, yOffset, callback)
+    local button = Instance.new("TextButton")
+    button.Name = text .. "Btn"
+    button.Text = text
+    button.Size = UDim2.new(1, -20, 0, 35)
+    button.Position = UDim2.new(0, 10, 0, yOffset)
+    button.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    button.TextColor3 = Color3.fromRGB(220, 220, 220)
+    button.Font = Enum.Font.Gotham
+    button.TextSize = 13
+    button.AutoButtonColor = false
+    
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 6)
+    buttonCorner.Parent = button
+    
+    local buttonStroke = Instance.new("UIStroke")
+    buttonStroke.Color = Color3.fromRGB(80, 80, 100)
+    buttonStroke.Thickness = 1
+    buttonStroke.Parent = button
+    
+    button.MouseButton1Click:Connect(function()
+        callback()
+        button.BackgroundColor3 = Color3.fromRGB(60, 120, 60)
+        wait(0.1)
+        button.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    end)
+    
+    return button
+end
+
+local function CreateColorSelector(yOffset, colors, currentColor, callback)
+    local selectorFrame = Instance.new("Frame")
+    selectorFrame.Name = "ColorSelector"
+    selectorFrame.Size = UDim2.new(1, -20, 0, 35)
+    selectorFrame.Position = UDim2.new(0, 10, 0, yOffset)
+    selectorFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
+    selectorFrame.BorderSizePixel = 0
+    
+    local selectorCorner = Instance.new("UICorner")
+    selectorCorner.CornerRadius = UDim.new(0, 6)
+    selectorCorner.Parent = selectorFrame
+    
+    local padding = 5
+    local buttonSize = 25
+    local totalWidth = (#colors * buttonSize) + ((#colors - 1) * padding)
+    local startX = (280 - totalWidth) / 2
+    
+    for i, colorName in ipairs(colors) do
+        local colorButton = Instance.new("TextButton")
+        colorButton.Name = colorName .. "Color"
+        colorButton.Text = ""
+        colorButton.Size = UDim2.new(0, buttonSize, 0, buttonSize)
+        colorButton.Position = UDim2.new(0, startX + (i-1)*(buttonSize+padding), 0, 5)
+        colorButton.BackgroundColor3 = Color3.fromRGB(
+            colorName == "Green" and 0 or 255,
+            colorName == "Green" and 255 or (colorName == "Red" and 50 or (colorName == "Orange" and 150 or 255)),
+            colorName == "Green" and 0 or 255
+        )
+        colorButton.BorderSizePixel = 2
+        colorButton.BorderColor3 = currentColor == colorName and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(80, 80, 100)
+        colorButton.AutoButtonColor = false
+        
+        local colorCorner = Instance.new("UICorner")
+        colorCorner.CornerRadius = UDim.new(0, 12)
+        colorCorner.Parent = colorButton
+        
+        colorButton.MouseButton1Click:Connect(function()
+            callback(colorName)
+            -- Обновляем рамки
+            for j = 1, #colors do
+                local btn = selectorFrame:FindFirstChild(colors[j] .. "Color")
+                if btn then
+                    btn.BorderColor3 = colors[j] == colorName and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(80, 80, 100)
+                end
+            end
+        end)
+        
+        colorButton.Parent = selectorFrame
+    end
+    
+    return selectorFrame
+end
+
+local function CreateCheckbox(text, yOffset, isChecked, callback)
+    local checkboxFrame = Instance.new("Frame")
+    checkboxFrame.Name = text .. "Checkbox"
+    checkboxFrame.Size = UDim2.new(1, -20, 0, 25)
+    checkboxFrame.Position = UDim2.new(0, 10, 0, yOffset)
+    checkboxFrame.BackgroundTransparency = 1
+    
+    local checkbox = Instance.new("TextButton")
+    checkbox.Name = "CheckboxBtn"
+    checkbox.Text = ""
+    checkbox.Size = UDim2.new(0, 20, 0, 20)
+    checkbox.Position = UDim2.new(0, 0, 0, 0)
+    checkbox.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+    checkbox.BorderSizePixel = 2
+    checkbox.BorderColor3 = Color3.fromRGB(100, 100, 120)
+    checkbox.AutoButtonColor = false
+    
+    local checkmark = Instance.new("TextLabel")
+    checkmark.Name = "Checkmark"
+    checkmark.Text = "✓"
+    checkmark.Size = UDim2.new(1, 0, 1, 0)
+    checkmark.Position = UDim2.new(0, 0, 0, 0)
+    checkmark.BackgroundTransparency = 1
+    checkmark.TextColor3 = Color3.fromRGB(0, 255, 150)
+    checkmark.Font = Enum.Font.GothamBold
+    checkmark.TextSize = 16
+    checkmark.Visible = isChecked
+    
+    local label = Instance.new("TextLabel")
+    label.Name = "CheckboxLabel"
+    label.Text = text
+    label.Size = UDim2.new(1, -30, 1, 0)
+    label.Position = UDim2.new(0, 30, 0, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(200, 200, 220)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    
+    checkbox.MouseButton1Click:Connect(function()
+        isChecked = not isChecked
+        checkmark.Visible = isChecked
+        callback(text, isChecked)
+    end)
+    
+    checkmark.Parent = checkbox
+    checkbox.Parent = checkboxFrame
+    label.Parent = checkboxFrame
+    
+    return checkboxFrame
+end
+
+local function CreateSizeSelector(yOffset, sizes, currentSize, callback)
+    local selectorFrame = Instance.new("Frame")
+    selectorFrame.Name = "SizeSelector"
+    selectorFrame.Size = UDim2.new(1, -20, 0, 40)
+    selectorFrame.Position = UDim2.new(0, 10, 0, yOffset)
+    selectorFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
+    selectorFrame.BorderSizePixel = 0
+    
+    local selectorCorner = Instance.new("UICorner")
+    selectorCorner.CornerRadius = UDim.new(0, 6)
+    selectorCorner.Parent = selectorFrame
+    
+    for i, sizeInfo in ipairs(sizes) do
+        local sizeButton = Instance.new("TextButton")
+        sizeButton.Name = "Size" .. sizeInfo.value
+        sizeButton.Text = sizeInfo.label
+        sizeButton.Size = UDim2.new(0.3, -5, 0, 30)
+        sizeButton.Position = UDim2.new((i-1)*0.33, 5, 0, 5)
+        sizeButton.BackgroundColor3 = currentSize == sizeInfo.value and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(60, 60, 80)
+        sizeButton.TextColor3 = Color3.fromRGB(220, 220, 220)
+        sizeButton.Font = Enum.Font.Gotham
+        sizeButton.TextSize = 12
+        sizeButton.AutoButtonColor = false
+        
+        local sizeCorner = Instance.new("UICorner")
+        sizeCorner.CornerRadius = UDim.new(0, 4)
+        sizeCorner.Parent = sizeButton
+        
+        sizeButton.MouseButton1Click:Connect(function()
+            callback(sizeInfo.value)
+            -- Обновляем цвета
+            for j = 1, #sizes do
+                local btn = selectorFrame:FindFirstChild("Size" .. sizes[j].value)
+                if btn then
+                    btn.BackgroundColor3 = sizeInfo.value == sizes[j].value and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(60, 60, 80)
+                end
+            end
+        end)
+        
+        sizeButton.Parent = selectorFrame
+    end
+    
+    return selectorFrame
+end
+
+-- ====================================
+-- BUILD INTERFACE
+-- ====================================
+
+local yPosition = 0
+
+-- ESP Section
+local espSection = CreateSection("ESP Settings", yPosition)
+yPosition = yPosition + 50
+espSection.Parent = ScrollFrame
+
+local espToggle = CreateToggleButton("ESP: " .. (ESP_ON and "ON" or "OFF"), yPosition, function()
+    ESP_ON = not ESP_ON
+    
+    if ESP_ON then
+        -- Включаем ESP
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                CreateESP(player, player.Character)
+            end
+            
+            player.CharacterAdded:Connect(function(char)
+                wait(0.5)
+                if ESP_ON then
+                    CreateESP(player, char)
+                end
+            end)
+        end
+        
+        -- Новые игроки
+        Players.PlayerAdded:Connect(function(player)
+            player.CharacterAdded:Connect(function(char)
+                wait(0.5)
+                if ESP_ON then
+                    CreateESP(player, char)
+                end
+            end)
+        end)
+        
+        espToggle.Text = "ESP: ON"
+    else
+        -- Выключаем ESP
+        for player, objects in pairs(espObjects) do
+            for _, obj in pairs(objects) do
+                obj:Destroy()
+            end
+        end
+        espObjects = {}
+        
+        espToggle.Text = "ESP: OFF"
+    end
+end)
+yPosition = yPosition + 45
+espToggle.Parent = ScrollFrame
+
+-- ESP Color Selector
+local espColorSelector = CreateColorSelector(yPosition, {"Green", "Red", "Orange", "White"}, ESP_COLOR, function(color)
+    ESP_COLOR = color
+    -- Обновляем существующий ESP
+    for player, objects in pairs(espObjects) do
+        for _, obj in pairs(objects) do
+            if obj:IsA("Highlight") then
+                local colors = {
+                    Green = Color3.fromRGB(0, 255, 0),
+                    Red = Color3.fromRGB(255, 50, 50),
+                    Orange = Color3.fromRGB(255, 150, 0),
+                    White = Color3.fromRGB(255, 255, 255)
+                }
+                obj.FillColor = colors[color]
+                obj.OutlineColor = colors[color]
+            elseif obj:IsA("BillboardGui") then
+                local infoText = obj:FindFirstChild("Frame"):FindFirstChild("InfoText")
+                if infoText then
+                    local colors = {
+                        Green = Color3.fromRGB(0, 255, 0),
+                        Red = Color3.fromRGB(255, 50, 50),
+                        Orange = Color3.fromRGB(255, 150, 0),
+                        White = Color3.fromRGB(255, 255, 255)
+                    }
+                    infoText.TextColor3 = colors[color]
+                end
+            end
+        end
+    end
+end)
+yPosition = yPosition + 45
+espColorSelector.Parent = ScrollFrame
+
+-- ESP Info Checkboxes
+local espInfoSection = CreateSection("ESP Info", yPosition)
+yPosition = yPosition + 50
+espInfoSection.Parent = ScrollFrame
+
+local infoOptions = {
+    {name = "HP", y = 0},
+    {name = "Distance", y = 30},
+    {name = "Weapon", y = 60}
+}
+
+for _, option in ipairs(infoOptions) do
+    local checkbox = CreateCheckbox(option.name, yPosition + option.y, table.find(ESP_INFO, option.name), function(name, checked)
+        if checked then
+            table.insert(ESP_INFO, name)
+        else
+            local index = table.find(ESP_INFO, name)
+            if index then
+                table.remove(ESP_INFO, index)
+            end
+        end
+    end)
+    checkbox.Parent = ScrollFrame
+end
+yPosition = yPosition + 90
+
+-- AIM Section
+local aimSection = CreateSection("Aim Settings", yPosition)
+yPosition = yPosition + 50
+aimSection.Parent = ScrollFrame
+
+local aimToggle = CreateToggleButton("AIM: " .. (AIM_ON and "ON" or "OFF"), yPosition, function()
+    AIM_ON = not AIM_ON
+    
+    if AIM_ON then
+        CreateAimCircle()
+        
+        aimConn = RunService.RenderStepped:Connect(function()
+            if not AIM_ON then return end
+            
+            local targetPlayer = nil
+            local closestDistance = math.huge
+            
+            -- Ищем игрока в круге
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character then
+                    local head = player.Character:FindFirstChild("Head")
+                    if head and IsInAimCircle(head.Position) then
+                        local distance = (head.Position - Camera.CFrame.Position).Magnitude
+                        if distance < closestDistance then
+                            closestDistance = distance
+                            targetPlayer = player
+                        end
+                    end
+                end
+            end
+            
+            -- Аим на голову
+            if targetPlayer and targetPlayer.Character then
+                local head = targetPlayer.Character:FindFirstChild("Head")
+                if head then
+                    Camera.CFrame = CFrame.new(Camera.CFrame.Position, head.Position)
+                end
+            end
+        end)
+        
+        aimToggle.Text = "AIM: ON"
+    else
+        if aimConn then
+            aimConn:Disconnect()
+            aimConn = nil
+        end
+        
+        if aimCircle then
+            aimCircle:Destroy()
+            aimCircle = nil
+        end
+        
+        aimToggle.Text = "AIM: OFF"
+    end
+end)
+yPosition = yPosition + 45
+aimToggle.Parent = ScrollFrame
+
+-- Aim Color Selector
+local aimColorSelector = CreateColorSelector(yPosition, {"White", "Orange", "Red", "Green"}, AIM_COLOR, function(color)
+    AIM_COLOR = color
+    if aimCircle then
+        local colors = {
+            White = Color3.fromRGB(255, 255, 255),
+            Orange = Color3.fromRGB(255, 150, 0),
+            Red = Color3.fromRGB(255, 50, 50),
+            Green = Color3.fromRGB(0, 255, 0)
+        }
+        aimCircle.UIStroke.Color = colors[color]
+    end
+end)
+yPosition = yPosition + 45
+aimColorSelector.Parent = ScrollFrame
+
+-- Aim Size Selector
+local sizeSelector = CreateSizeSelector(yPosition, {
+    {label = "80 - Маленький", value = 80},
+    {label = "130 - Средний", value = 130},
+    {label = "200 - Большой", value = 200}
+}, AIM_SIZE, function(size)
+    AIM_SIZE = size
+    if aimCircle then
+        aimCircle.Size = UDim2.new(0, size, 0, size)
+        aimCircle.Position = UDim2.new(0.5, -size/2, 0.5, -size/2)
+    end
+end)
+yPosition = yPosition + 50
+sizeSelector.Parent = ScrollFrame
+
+-- Close Button
+local closeButton = CreateToggleButton("Закрыть меню", yPosition + 20, function()
+    MainMenu.Visible = false
+end)
+closeButton.Parent = ScrollFrame
+
+ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, yPosition + 100)
+
+-- ====================================
+-- MAIN BUTTON CLICK
+-- ====================================
+
+MainBtn.MouseButton1Click:Connect(function()
+    MainMenu.Visible = not MainMenu.Visible
+end)
+
+-- ====================================
+-- CLEANUP
+-- ====================================
+
+Players.PlayerRemoving:Connect(function(player)
+    if espObjects[player] then
+        for _, obj in pairs(espObjects[player]) do
+            obj:Destroy()
+        end
+        espObjects[player] = nil
+    end
+end)
+
+-- ====================================
+-- START
+-- ====================================
+
+print("\n" .. string.rep("=", 50))
+print("🔥 FLICK CHEAT - Ultimate FPS Cheat")
+print("👤 Developer: Tg - @huko0")
+print(string.rep("=", 50))
+print("📍 Ищите кнопку 'Flick cheat' справа")
+print("📍 Меню можно двигать мышкой")
+print("\n🎯 ФУНКЦИИ:")
+print("   1. 📡 ESP - Подсветка игроков")
+print("       • 4 цвета на выбор")
+print("       • Информация: HP, Дистанция, Оружие")
+print("       • Работает даже после смерти")
+print("   2. 🎯 AIM - Умный аимбот")
+print("       • Круг FOV с настройкой размера")
+print("       • 4 цвета круга")
+print("       • Аим только на игроков в круге")
+print(string.rep("=", 50))
+
+print("\n✅ Чит загружен! Удачи в игре!")
